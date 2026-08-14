@@ -73,6 +73,40 @@ scheduler.add_job(
 async def lifespan(app: FastAPI):
     """Application startup / shutdown events."""
     logger.info("HRMS Pro API starting up…")
+    
+    # Verify DB connection on startup
+    from app.database import engine
+    from sqlalchemy import text
+    try:
+        logger.info("Verifying database connection...")
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        logger.info("[OK] Database connection verified successfully")
+    except Exception as db_err:
+        logger.error(f"[DATABASE ERROR] Connection failed on startup: {db_err}")
+        logger.error(
+            "\n"
+            "========================================================================\n"
+            "⚠️  DATABASE CONNECTION TROUBLESHOOTING GUIDE ⚠️\n"
+            "========================================================================\n"
+            "If you are deploying to Render and connecting to Supabase:\n"
+            "1. Check if your Supabase project is PAUSED:\n"
+            "   Go to your Supabase Dashboard and check if the project is active. If it is paused,\n"
+            "   click 'Restore Project' / 'Resume Project'.\n"
+            "2. Check for incorrect region pooler host:\n"
+            "   Your connection string uses 'aws-1-ap-northeast-2.pooler.supabase.com'.\n"
+            "   Ensure your database is actually hosted in the ap-northeast-2 (Seoul) region.\n"
+            "   Verify the connection string hostname under 'Project Settings > Database'.\n"
+            "3. Check for URL encoding issues with special characters in your password:\n"
+            "   If your password contains special characters like '@', ':', '/', or '?',\n"
+            "   you MUST URL-encode them in your DATABASE_URL (e.g., '@' becomes '%40').\n"
+            "   Alternatively, reset the database password in the Supabase Dashboard\n"
+            "   to a strong alphanumeric string (only letters and numbers) and update the\n"
+            "   DATABASE_URL environment variable on Render.\n"
+            "========================================================================"
+        )
+        raise db_err
+
     verify_models()
     scheduler.start()
     print("[OK] Auto payroll scheduler started")
